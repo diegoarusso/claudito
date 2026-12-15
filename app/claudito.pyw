@@ -120,6 +120,7 @@ def area_trabajo():
 
 
 class Claudito:
+    TOPE_LISTA = 520        # alto máximo de la lista de chats en el panel; más que eso, con scroll
     def __init__(self):
         self.config = _leer_json(CONFIG, {'sonido': True})
         self.esc = TAMANOS.get(self.config.get('tamano', 'normal'), 5)
@@ -647,10 +648,12 @@ class Claudito:
         # Solo se rearma si cambió algo visible (estado, título, "hace X min"...): rearmarla cada
         # segundo sin cambios hacía parpadear la lista.
         firma = tuple((f['sid'], f['estado'], f['colgada'], f['fijada'], f['titulo'], f['detalle'],
-                       f.get('origen'), modelo.hace(f['desde'])) for f in self.filas[:15])
+                       f.get('origen'), modelo.hace(f['desde'])) for f in self.filas)
         if firma == getattr(self, '_firma_panel', None):
             return
         self._firma_panel = firma
+        vieja = getattr(self, '_caja', None)
+        arriba = vieja.yview()[0] if vieja is not None and vieja.winfo_exists() else 0.0
         for w in p.winfo_children():
             w.destroy()
         ancho = 380
@@ -661,15 +664,19 @@ class Claudito:
                      anchor='w', font=('Segoe UI', 9)).pack(fill='x', padx=12, pady=(0, 10))
         etiqueta = {'esperando': 'te espera', 'terminada': 'terminó', 'trabajando': 'trabajando',
                     'quieta': 'sin novedades'}
+        # Todas las filas van en una lista con scroll (rueda del mouse) cuando no entran.
+        caja = tk.Canvas(p, bg=FONDO, highlightthickness=0, width=ancho)
+        lista = tk.Frame(caja, bg=FONDO)
+        caja.create_window(0, 0, window=lista, anchor='nw', width=ancho)
         hay_fijadas = any(f['fijada'] for f in self.filas)
         seccion = None
-        for f in self.filas[:14]:
+        for f in self.filas:
             if hay_fijadas and f['fijada'] != seccion:
                 seccion = f['fijada']
-                tk.Label(p, text='FIJADAS' if seccion else 'OTROS CHATS', bg=FONDO,
+                tk.Label(lista, text='FIJADAS' if seccion else 'OTROS CHATS', bg=FONDO,
                          fg=PIN if seccion else TENUE, anchor='w',
                          font=('Segoe UI', 7, 'bold')).pack(fill='x', padx=12, pady=(4, 0))
-            fila = tk.Frame(p, bg=FONDO, cursor='hand2')
+            fila = tk.Frame(lista, bg=FONDO, cursor='hand2')
             fila.pack(fill='x', padx=6, pady=1)
             color = TENUE if f['colgada'] else COLOR[f['estado']]
             punto = tk.Canvas(fila, width=12, height=12, bg=FONDO, highlightthickness=0)
@@ -701,14 +708,32 @@ class Claudito:
                 w.bind('<Button-1>', lambda e, f=f: self.abrir_chat(f))
                 w.bind('<Enter>', lambda e, fila=fila: self._resaltar(fila, True))
                 w.bind('<Leave>', lambda e, fila=fila: self._resaltar(fila, False))
-        if len(self.filas) > 14:
-            tk.Label(p, text=f'… y {len(self.filas) - 14} más', bg=FONDO, fg=TENUE, anchor='w',
-                     font=('Segoe UI', 8)).pack(fill='x', padx=12)
-        tk.Label(p, text='clic: abrir · Fijar: que no se vaya · Quitar: sacarlo · clic derecho en Claudito: opciones', bg=FONDO, fg=TENUE,
-                 anchor='w', font=('Segoe UI', 7)).pack(fill='x', padx=12, pady=(4, 8))
+        l, t, r, b = area_trabajo()
+        lista.update_idletasks()
+        alto_lista = lista.winfo_reqheight()
+        tope = max(150, min(self.TOPE_LISTA, b - t - 140))   # lo que entra sin tapar la pantalla
+        sobra = alto_lista > tope
+        caja.configure(height=min(alto_lista, tope), scrollregion=(0, 0, ancho, alto_lista))
+        caja.pack(fill='x')
+        if sobra:
+            def rueda(e):
+                caja.yview_scroll(-1 if e.delta > 0 else 1, 'units')
+                return 'break'
+            def atar(w):
+                w.bind('<MouseWheel>', rueda)
+                for h in w.winfo_children():
+                    atar(h)
+            atar(caja)
+            caja.configure(yscrollincrement=20)
+            caja.yview_moveto(arriba)     # al refrescar, queda donde estabas mirando
+        self._caja = caja
+        ayuda = 'clic: abrir · Fijar: que no se vaya · Quitar: sacarlo · clic derecho en Claudito: opciones'
+        if sobra:
+            ayuda = f'{len(self.filas)} chats · rueda del mouse: ver más · ' + ayuda
+        tk.Label(p, text=ayuda, bg=FONDO, fg=TENUE, anchor='w', wraplength=ancho - 24, justify='left',
+                 font=('Segoe UI', 7)).pack(fill='x', padx=12, pady=(4, 8))
         p.update_idletasks()
         alto = p.winfo_reqheight()
-        l, t, r, b = area_trabajo()
         x = max(l + 4, min(self.x + self.ANCHO - ancho, r - ancho - 4))
         y = self.y - alto - 4 if self.y - alto - 4 >= t else min(self.y + self.ALTO + 4, b - alto)
         p.geometry(f'{ancho}x{alto}+{x}+{y}')

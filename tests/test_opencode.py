@@ -44,7 +44,7 @@ class LectorOpencode(unittest.TestCase):
         self.assertEqual(app['opencode:s2']['link'], 'opencode://')
         filas = modelo.armar(estados, app, {}, ahora=AHORA, fijados={'opencode:s6': 1})
         sids = [f['sid'] for f in filas]
-        self.assertEqual(sids, ['opencode:s6', 'opencode:s2', 'opencode:s1'])   # s3 vista, s5 archivada
+        self.assertEqual(sids, ['opencode:s6', 'opencode:s1', 'opencode:s2'])   # s3 vista, s5 archivada
         self.assertTrue(all(f['origen'] == 'opencode' for f in filas))
         self.assertEqual(modelo.ORIGENES[filas[1]['origen']], 'Opencode')
 

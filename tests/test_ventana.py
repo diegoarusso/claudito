@@ -13,6 +13,12 @@ APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app')
 mod = importlib.machinery.SourceFileLoader('claudito', os.path.join(APP, 'claudito.pyw')).load_module()
 
 
+def _todos(w):
+    for h in w.winfo_children():
+        yield h
+        yield from _todos(h)
+
+
 class Ventana(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -168,6 +174,38 @@ class Ventana(unittest.TestCase):
             self.assertTrue(c.bandeja.icono.title.startswith('Claudito · '))
         finally:
             c.bandeja.detener()
+
+    def test_lista_larga_muestra_todas_con_scroll(self):
+        c = self.c
+        ahora = time.time()
+        filas = [{'sid': f's{i}', 'estado': 'terminada', 'titulo': f'Chat {i}', 'detalle': '', 'desde': ahora - i * 60,
+                  'link': None, 'colgada': False, 'fijada': i < 2, 'origen': 'claude'} for i in range(30)]
+        real = mod.modelo.armar
+        mod.modelo.armar = lambda *a, **k: filas            # que el refresco automático no traiga los chats reales
+        try:
+            c.abrir_panel()
+            c.filas = filas
+            c._firma_panel = None
+            c.dibujar_panel()
+            c.panel.update()
+            caja = c._caja
+            titulos = [w.cget('text') for w in _todos(caja) if isinstance(w, mod.tk.Label)]
+            self.assertIn('Chat 29', titulos)                       # ya no se corta en 14
+            self.assertLessEqual(caja.winfo_height(), c.TOPE_LISTA)
+            self.assertGreater(float(caja.cget('scrollregion').split()[3]), caja.winfo_height())
+            caja.event_generate('<MouseWheel>', delta=-120 * 5)
+            c.panel.update()
+            arriba = caja.yview()[0]
+            self.assertGreater(arriba, 0)
+            filas[5] = {**filas[5], 'titulo': 'Chat 5 renombrado'}  # se rearma: queda donde estabas
+            c.dibujar_panel()
+            c.panel.update()
+            self.assertAlmostEqual(c._caja.yview()[0], arriba, places=2)
+        finally:
+            mod.modelo.armar = real
+            if c.panel:
+                c.panel.destroy()
+                c.panel = None
 
     def test_texto_de_la_bandeja(self):
         t = mod.bandeja.texto_cuenta

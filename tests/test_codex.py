@@ -68,9 +68,9 @@ class LectorCodex(unittest.TestCase):
         estados, app = codex.leer(self.dir, extra_ids=['t5'], ahora=AHORA)
         filas = modelo.armar(estados, app, {}, ahora=AHORA)
         # t1 sin leer aparece; t3 ya leída se va; t2 trabajando aparece
-        self.assertEqual([f['sid'] for f in filas], ['codex:t1', 'codex:t2'])
+        self.assertEqual([f['sid'] for f in filas], ['codex:t2', 'codex:t1'])   # la más nueva arriba
         self.assertTrue(all(f['origen'] == 'codex' for f in filas))
-        self.assertEqual(filas[0]['link'], 'codex://threads/t1')
+        self.assertEqual(filas[1]['link'], 'codex://threads/t1')
         # fijadas: la leída y la vieja se quedan
         filas = modelo.armar(estados, app, {}, ahora=AHORA, fijados={'codex:t3': 1, 'codex:t5': 1})
         self.assertEqual([(f['sid'], f['estado']) for f in filas][:2], [('codex:t3', 'quieta'), ('codex:t5', 'quieta')])

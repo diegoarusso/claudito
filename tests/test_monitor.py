@@ -85,9 +85,9 @@ class Modelo(unittest.TestCase):
             'h': {'app_id': 'local_h', 'titulo': 'Viejo', 'foco': 0, 'archivado': True},
         }
         filas = modelo.armar(estados, app, {'e': ahora - 40}, ahora=ahora)
-        self.assertEqual([f['sid'] for f in filas], ['b', 'c', 'a', 'f'])
-        self.assertEqual(filas[0]['link'], 'claude://claude.ai/epitaxy/local_b')
-        self.assertIsNone(filas[1]['link'])                     # chat de terminal: sin link
+        self.assertEqual([f['sid'] for f in filas], ['c', 'b', 'a', 'f'])   # del más nuevo al más viejo
+        self.assertEqual(filas[1]['link'], 'claude://claude.ai/epitaxy/local_b')
+        self.assertIsNone(filas[0]['link'])                     # chat de terminal: sin link
         self.assertEqual(filas[2]['titulo'], 'Rediseño de la home')
         self.assertEqual(filas[3]['titulo'], 'proyectos')          # sin título: carpeta
         self.assertTrue(filas[3]['colgada'])

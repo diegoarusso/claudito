@@ -130,7 +130,8 @@ def leer_app(app_dir=APP_DIR):
 
 
 def armar(estados, app, vistos, ahora=None, fijados=None):
-    """Lista de chats a mostrar: primero las fijadas, después esperando, terminadas sin ver, trabajando.
+    """Lista de chats a mostrar: primero las fijadas (esperando, terminadas, trabajando), después el resto
+    del más nuevo al más viejo.
 
     vistos: {session_id: momento} de chats que marcaste como vistos o quitaste de la lista desde el monitor;
     vuelven a aparecer cuando cambian de estado (desde más nuevo).
@@ -175,7 +176,9 @@ def armar(estados, app, vistos, ahora=None, fijados=None):
             'fijada': fijada,
             'origen': a.get('origen') or e.get('origen') or 'claude',
         })
-    filas.sort(key=lambda f: (not f['fijada'], ORDEN[f['estado']], f['colgada'], -f['desde']))
+    # Fijadas arriba, por urgencia; el resto, del último movimiento al más viejo.
+    filas.sort(key=lambda f: (not f['fijada'], ORDEN[f['estado']] if f['fijada'] else 0,
+                              f['colgada'] if f['fijada'] else False, -f['desde']))
     return filas
 
 
