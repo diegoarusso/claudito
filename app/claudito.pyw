@@ -440,6 +440,22 @@ class Claudito:
         # durmiendo solo respira (ciclo de ~5 s): con 4 cuadros por segundo alcanza y gasta la mitad de CPU
         self.root.after(250 if humor == 'tranquilo' else 120, self.animar)
 
+    # ---- gorro de Papá Noel (opcional, menú "Gorrito navideño") ----
+    def navidad(self):
+        return self.config.get('gorro_navidad', False)
+
+    @staticmethod
+    def _gorro_navidad(px, dy=0):
+        """Gorro rojo con borde blanco y la punta caída a la derecha, sobre la cabeza (columnas 2 a 13)."""
+        rojo, rojo_osc, blanco = '#C0392B', '#922B21', '#F2EFE8'
+        px(5, -3, rojo, w=6, dy=dy)
+        px(9, -4, rojo, w=3, dy=dy)
+        px(11, -4, rojo_osc, w=2, dy=dy)
+        px(13, -3, rojo_osc, dy=dy)
+        px(14, -3, blanco, dy=dy)                      # pompón
+        px(3, -2, rojo, w=10, dy=dy)
+        px(2, -1, blanco, w=12, dy=dy)                 # borde de piel
+
     # ---- de pie: terminada, festejo y esperando (sin cambios) ----
     def _pose_parado(self, t, humor, E, ox, oy):
         cv = self.cv
@@ -472,6 +488,11 @@ class Claudito:
                     color = NARANJA
                 x, y = ox + fx * E, oy + fy * E
                 cv.create_rectangle(x, y, x + E, y + E, fill=color, width=0)
+        if self.navidad():
+            def px(gx, gy, color, w=1, h=1, dy=0):
+                x, y = ox + gx * E, oy + gy * E + dy
+                cv.create_rectangle(x, y, x + w * E, y + h * E, fill=color, width=0)
+            self._gorro_navidad(px)
         if saludo:                                     # brazo izquierdo en alto
             for fx, fy in ((0, 1), (0, 2), (1, 3)):
                 x, y = ox + fx * E, oy + fy * E
@@ -504,6 +525,8 @@ class Claudito:
             fila_ojo = 3 if (t % 5.0) < 0.7 else 2
             for col in (6, 11):
                 px(col, fila_ojo, OJO, h=2 if fila_ojo == 2 else 1, dy=dy)
+        if self.navidad():
+            self._gorro_navidad(px, dy=dy)
         # escritorio y teclado
         px(-1, 8, '#57606A', w=27)
         px(0, 7, '#30363D', w=16)
@@ -562,13 +585,15 @@ class Claudito:
             for col in (4, 9):
                 px(col, 3, OJO, w=2, h=0.5, dy=respira + E // 3)
         # gorro de dormir caído hacia la derecha, con pompón
-        gorro, pompon = '#5B6CC7', '#E6EDF3'
+        gorro, pompon = ('#C0392B', '#F2EFE8') if self.navidad() else ('#5B6CC7', '#E6EDF3')
         px(2, -1, gorro, w=11, dy=respira)
         px(4, -2, gorro, w=8, dy=respira)
         px(8, -3, gorro, w=5, dy=respira)
         px(12, -2, gorro, w=2, dy=respira)
         px(13, -1, gorro, w=2, dy=respira)
         px(15, -1, pompon, dy=respira)
+        if self.navidad():                             # borde de piel blanco
+            px(2, 0, pompon, w=12, h=0.5, dy=respira)
         # burbuja de la nariz: se infla y explota (no mientras bosteza)
         if not bostezo:
             fase = (t % 4.0) / 4.0
@@ -783,6 +808,8 @@ class Claudito:
         m.add_cascade(label='Tamaño', menu=tam)
         m.add_command(label=('● ' if self.config.get('siempre_arriba', True) else '   ') + 'Siempre al frente',
                       command=self.alternar_frente)
+        m.add_command(label=('● ' if self.navidad() else '   ') + 'Gorrito navideño',
+                      command=self.alternar_navidad)
         m.add_command(label='Volver a la esquina', command=self.a_la_esquina)
         m.add_separator()
         m.add_command(label='Ocultar (vuelve si un chat te espera)', command=lambda: self.ocultar('necesidad'))
@@ -791,6 +818,10 @@ class Claudito:
         m.add_separator()
         m.add_command(label='Cerrar Claudito' + (' de prueba' if PRUEBA else ''), command=self.root.destroy)
         m.tk_popup(e.x_root, e.y_root)
+
+    def alternar_navidad(self):
+        self.config['gorro_navidad'] = not self.navidad()
+        _guardar_json(CONFIG, self.config)
 
     def alternar_sonido(self):
         self.config['sonido'] = not self.config.get('sonido', True)
